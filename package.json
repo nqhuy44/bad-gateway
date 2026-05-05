@@ -1,0 +1,25 @@
+{
+  "name": "bad-gateway",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/howler": "^2.2.12",
+    "@types/lz-string": "^1.3.34",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.10",
+    "vitest": "^4.1.5"
+  },
+  "dependencies": {
+    "howler": "^2.2.4",
+    "lz-string": "^1.5.0",
+    "pixi.js": "^8.18.1",
+    "playcanvas": "^2.18.1",
+    "zustand": "^5.0.13"
+  }
+}

@@ -1,0 +1,28 @@
+# Build output
+dist/
+.vite/
+
+# Dependencies (large, never needs reading)
+node_modules/
+
+# Research docs (long Vietnamese text — already synthesized into GDD.md)
+docs/research.md
+docs/architect.md
+
+# Throwaway prototype (vanilla JS, not part of main codebase)
+prototype/
+
+# Lock files
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Generated assets
+public/assets/sprites/
+public/assets/audio/
+
+# OS / editor noise
+.DS_Store
+.idea/
+.vscode/settings.json
+*.log
