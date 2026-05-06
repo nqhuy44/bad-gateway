@@ -7,12 +7,14 @@ export class TrafficSystem {
 
     public static update(world: World, dt: number) {
         this.spawnTimer += dt;
-
+        // Adjust spawn interval based on world scale
+        const effectiveInterval = this.spawnInterval / world.trafficScale;
+        
         // Simple RPS display calculation
-        world.rps = Math.round(1 / this.spawnInterval);
+        world.rps = Math.round(1 / effectiveInterval);
 
-        if (this.spawnTimer >= this.spawnInterval) {
-            this.spawnTimer = 0;
+        while (this.spawnTimer >= effectiveInterval) {
+            this.spawnTimer -= effectiveInterval;
             this.spawnParticle(world);
         }
     }
@@ -29,34 +31,34 @@ export class TrafficSystem {
 
         if (!gatewayId) return;
 
-        // Find an endpoint to target
-        const endpoints: string[] = [];
-        for (const [id, node] of world.nodes) {
-            if (node.type === 'endpoint') {
-                endpoints.push(id);
+        // Check if gateway has any connections
+        let hasConnections = false;
+        for (const link of world.links.values()) {
+            if (link.fromNode === gatewayId || link.toNode === gatewayId) {
+                hasConnections = true;
+                break;
             }
         }
+        if (!hasConnections) return;
 
-        if (endpoints.length === 0) return;
-        const targetId = endpoints[Math.floor(Math.random() * endpoints.length)];
+        // Determine packet type
+        const isMalicious = Math.random() < 0.2;
+        const type = isMalicious ? 'malicious' : 'normal';
 
-        // Find path
-        const path = findPath(world, gatewayId, targetId);
-        if (!path || path.length < 2) {
-            // No path available, skip spawn or log
-            return;
-        }
-
-        // Create particle
+        // Spawn exactly ONE particle at the gateway
+        // The RoutingSystem will immediately handle its first move using Round Robin
         const particleId = world.createEntity();
         world.particles.set(particleId, {
-            type: 'normal',
+            type: type,
             originNodeId: gatewayId,
-            targetNodeId: targetId,
-            path: path,
-            currentHopIndex: 1, // Moving towards the second node in path
-            progress: 0,
-            speed: 2.0 // 2 tiles per second
+            lastNodeId: gatewayId,
+            nextNodeId: gatewayId, // Start AT the gateway
+            progress: 1.0, // Force immediate routing at the first tick
+            speed: isMalicious ? 3.5 : 2.5,
+            ttl: 15,
+            lifetime: 3.0 // 3 seconds to reach destination
         });
+        
+        console.debug(`TrafficSystem: Injected 1 ${type} packet into Gateway`);
     }
 }

@@ -27,10 +27,9 @@ export class OverloadSystem {
                 console.warn(`Node at ${node.gridX},${node.gridY} has CRASHED (502).`);
             }
 
-            // Passive Load Decay
-            // This is a simplification: load decays naturally as packets are "processed"
-            // In a more complex system, we'd track packets in queue.
-            node.currentLoad = Math.max(0, node.currentLoad - (node.capacity * dt));
+            // Passive Load Decay: Slower, more "sticky" decay
+            const decay = (node.capacity * 0.8 * dt); 
+            node.currentLoad = Math.max(0, node.currentLoad - decay);
         }
     }
 }

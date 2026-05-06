@@ -58,17 +58,14 @@ body {
 /* Top Bar Metrics */
 .top-bar {
   position: absolute;
-  top: 0;
+  top: 15px;
   left: 0;
   width: 100%;
-  height: 60px;
-  background: linear-gradient(to bottom, rgba(10, 13, 20, 0.95), transparent);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 40px;
-  pointer-events: auto;
-  border-bottom: 1px solid var(--accent-dim);
+  gap: 60px;
+  pointer-events: none;
   z-index: 101;
 }
 
@@ -79,57 +76,91 @@ body {
 }
 
 .stat-label {
-  font-size: 10px;
+  font-size: 9px;
+  font-weight: 700;
   letter-spacing: 1.5px;
-  color: rgba(255, 255, 255, 0.5);
-  margin-bottom: 4px;
+  color: rgba(255, 255, 255, 0.4);
+  margin-bottom: 2px;
+  text-transform: uppercase;
 }
 
 .stat-value {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
   color: var(--accent);
-  text-shadow: 0 0 10px var(--accent-dim);
+  text-shadow: 0 0 15px rgba(0, 242, 255, 0.3);
+}
+
+.stat.clickable {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 4px 12px;
+  border-radius: 4px;
+  transition: background 0.2s;
+  border: 1px solid transparent;
+}
+
+.stat.clickable:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.stat.clickable:active {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(1px);
 }
 
 /* Bottom Bar Controls */
 .bottom-bar {
   position: absolute;
-  bottom: 30px;
+  bottom: 25px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 16px;
+  gap: 12px;
   pointer-events: auto;
   z-index: 100;
 }
 
 .bottom-bar button {
-  background: var(--panel-bg);
-  border: 1px solid var(--accent-dim);
-  color: var(--text-color);
-  padding: 10px 24px;
-  border-radius: 6px;
+  background: rgba(10, 13, 20, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  padding: 8px 24px;
+  border-radius: 4px;
   font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s;
   letter-spacing: 1px;
+  text-transform: uppercase;
 }
 
 .bottom-bar button:hover {
-  background: var(--accent-dim);
-  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .bottom-bar button.active {
   background: var(--accent);
-  color: var(--bg-color);
-  box-shadow: 0 0 20px var(--accent-dim);
+  color: #000000;
+  border-color: var(--accent);
+  box-shadow: 0 0 20px rgba(0, 242, 255, 0.4);
+}
+
+#btn-undo {
+  border-color: rgba(0, 242, 255, 0.4);
+  color: var(--accent);
+}
+
+#btn-undo:hover {
+  background: rgba(0, 242, 255, 0.1);
+  border-color: var(--accent);
 }
 
 #btn-rewind {
-  border-color: rgba(255, 215, 0, 0.3);
+  border-color: rgba(255, 215, 0, 0.4);
   color: #FFD700;
 }
 
@@ -185,8 +216,61 @@ body {
   flex-shrink: 0;
 }
 
-.build-item .label {
+h2 {
   font-size: 13px;
+  letter-spacing: 2px;
+  color: var(--accent);
+  margin: 0;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+.sidebar-header {
+  border-bottom: 1px solid var(--accent-dim);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.section-label {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: rgba(255, 255, 255, 0.3);
+  margin: 16px 0 8px 0;
+}
+
+.menu-section:first-child .section-label {
+  margin-top: 0;
+}
+
+.build-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  cursor: pointer;
+  margin-bottom: 6px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.build-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(0, 229, 255, 0.3);
+  transform: translateX(4px);
+}
+
+.build-item.active {
+  background: rgba(0, 229, 255, 0.1);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.1);
+}
+
+.build-item .label {
+  font-size: 12px;
   font-weight: 600;
   color: #FFFFFF;
   flex-grow: 1;
@@ -202,21 +286,50 @@ body {
   position: absolute;
   top: 80px;
   left: 310px; 
-  width: 240px; /* Matched to sidebar */
+  width: 260px;
   background: var(--panel-bg);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(20px);
   border: 1px solid var(--accent-dim);
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 20px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 229, 255, 0.1);
   pointer-events: auto;
   z-index: 150;
-  animation: panelSlide 0.2s ease-out;
+  animation: panelSlide 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 @keyframes panelSlide {
-  from { opacity: 0; transform: translateX(-20px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translateX(-10px) scale(0.98); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--accent-dim);
+  padding-bottom: 10px;
+}
+
+.close-panel-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  transition: color 0.2s;
+}
+
+.close-panel-btn:hover {
+  color: #FF3D3D;
 }
 
 .tier-list .sub-item {
@@ -226,20 +339,28 @@ body {
   padding: 12px 15px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
-  margin: 8px 0 8px 0;
+  margin-bottom: 10px;
   transition: all 0.2s;
 }
 
 .tier-list .sub-item:hover {
   background: rgba(255, 255, 255, 0.08);
-  border-color: var(--accent-dim);
+  border-color: rgba(0, 229, 255, 0.4);
+  transform: translateY(-2px);
 }
 
 .tier-list .sub-item.active {
-  background: var(--accent-dim);
+  background: rgba(0, 229, 255, 0.15);
   border-color: var(--accent);
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.1);
+}
+
+.sub-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .tier-list .sub-item .name {
@@ -248,41 +369,16 @@ body {
   color: #FFFFFF;
 }
 
+.tier-list .sub-item .specs {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.4);
+  font-weight: 600;
+}
+
 .tier-list .sub-item .cost {
   font-size: 12px;
   color: var(--accent);
-  font-weight: 700;
-}
-
-.close-panel {
-  width: 100%;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--accent-dim);
-  color: #FFFFFF;
-  padding: 10px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  cursor: pointer;
-  margin-top: 5px;
-  transition: all 0.2s;
-}
-
-.close-panel:hover {
-  background: var(--accent-dim);
-  border-color: var(--accent);
-}
-
-h2 {
-  font-size: 14px;
-  letter-spacing: 2px;
-  color: var(--accent);
-  margin-top: 0;
-  margin-bottom: 16px;
-  text-transform: uppercase;
-  border-left: 3px solid var(--accent);
-  padding-left: 10px;
+  font-weight: 800;
 }
 
 .stats-bar {
@@ -335,4 +431,58 @@ h2 {
   width: 1px;
   height: 25px;
   background: rgba(255, 255, 255, 0.1);
+}
+
+/* Game Over Overlay */
+#game-over-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(4, 4, 15, 0.95);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10000;
+    backdrop-filter: blur(10px);
+}
+
+.game-over-content {
+    text-align: center;
+    padding: 3rem;
+    border: 1px solid #FF3D3D;
+    background: rgba(255, 61, 61, 0.05);
+    border-radius: 8px;
+    box-shadow: 0 0 50px rgba(255, 61, 61, 0.2);
+}
+
+.game-over-content h1 {
+    color: #FF3D3D;
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    letter-spacing: 0.2rem;
+}
+
+.game-over-content p {
+    color: #ccc;
+    margin-bottom: 2rem;
+    font-family: 'Inter', sans-serif;
+}
+
+.game-over-content button {
+    background: #FF3D3D;
+    color: white;
+    border: none;
+    padding: 1rem 2rem;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+
+.game-over-content button:hover {
+    background: #FF5555;
+    transform: scale(1.05);
 }

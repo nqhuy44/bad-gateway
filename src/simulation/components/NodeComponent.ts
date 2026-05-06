@@ -18,4 +18,5 @@ export interface NodeComponent {
     health: number; // 0-100
     isActive: boolean;
     burnRate: number; // $/s
+    routingCounter?: number; // Used for Round Robin
 }

@@ -1,4 +1,5 @@
 import * as pc from 'playcanvas';
+import { ComponentRegistry } from '../simulation/registry/ComponentRegistry';
 
 export class SceneRenderer {
     private app: pc.Application;
@@ -13,8 +14,8 @@ export class SceneRenderer {
 
     public mouseGridX: number = 0;
     public mouseGridZ: number = 0;
-    private gridWidth: number = 10;
-    private gridHeight: number = 10;
+    private gridWidth: number = 20;
+    private gridHeight: number = 20;
     private hoveredTile: { x: number, z: number } | null = null;
 
     constructor(canvas: HTMLCanvasElement, onTileClick: (x: number, z: number) => void) {
@@ -97,7 +98,7 @@ export class SceneRenderer {
             clearColor: new pc.Color(0.04, 0.04, 0.08)
         });
         
-        this.cameraEntity.setLocalPosition(15, 15, -15);
+        this.cameraEntity.setLocalPosition(20, 20, -20);
         this.cameraEntity.lookAt(0, 0, 0);
         this.app.root.addChild(this.cameraEntity);
     }
@@ -146,8 +147,15 @@ export class SceneRenderer {
 
     public update(world: any, dt: number, interactionState?: { pendingSourceId: string | null, mouseGridX: number, mouseGridZ: number }) {
         // 1. Sync Nodes
+        const nodesToRemove: string[] = [];
         for (const [id, entity] of this.nodeEntities) {
             if (!world.nodes.has(id)) {
+                nodesToRemove.push(id);
+            }
+        }
+        for (const id of nodesToRemove) {
+            const entity = this.nodeEntities.get(id);
+            if (entity) {
                 entity.destroy();
                 this.nodeEntities.delete(id);
             }
@@ -163,8 +171,15 @@ export class SceneRenderer {
         }
 
         // 2. Sync Links
+        const linksToRemove: string[] = [];
         for (const [id, entity] of this.linkEntities) {
             if (!world.links.has(id)) {
+                linksToRemove.push(id);
+            }
+        }
+        for (const id of linksToRemove) {
+            const entity = this.linkEntities.get(id);
+            if (entity) {
                 entity.destroy();
                 this.linkEntities.delete(id);
             }
@@ -179,21 +194,42 @@ export class SceneRenderer {
         }
 
         // 3. Sync Particles
+        const particlesToRemove: string[] = [];
         for (const [id, entity] of this.particleEntities) {
             if (!world.particles.has(id)) {
+                particlesToRemove.push(id);
+            }
+        }
+        for (const id of particlesToRemove) {
+            const entity = this.particleEntities.get(id);
+            if (entity) {
                 entity.destroy();
                 this.particleEntities.delete(id);
             }
         }
 
+        let particleIndex = 0;
+        const skipFactor = Math.max(1, Math.ceil(world.trafficScale / 10)); // Draw 1/N particles
+
         for (const [id, particle] of world.particles) {
+            particleIndex++;
+            
+            // Visual Sampling: Skip rendering if we exceed the budget for this scale
+            if (particleIndex % skipFactor !== 0) {
+                if (this.particleEntities.has(id)) {
+                    this.particleEntities.get(id)!.destroy();
+                    this.particleEntities.delete(id);
+                }
+                continue;
+            }
+
             let entity = this.particleEntities.get(id);
             if (!entity) {
                 entity = this.createParticleEntity(id, particle);
             }
 
-            const fromNodeId = particle.path[particle.currentHopIndex - 1];
-            const toNodeId = particle.path[particle.currentHopIndex];
+            const fromNodeId = particle.lastNodeId;
+            const toNodeId = particle.nextNodeId;
             
             const fromNode = world.nodes.get(fromNodeId);
             const toNode = world.nodes.get(toNodeId);
@@ -207,6 +243,18 @@ export class SceneRenderer {
 
                 const currentPos = new pc.Vec3().lerp(startPos, endPos, particle.progress);
                 entity.setLocalPosition(currentPos);
+
+                // Rotate and Pulse the Diamond
+                const rotationSpeed = 200;
+                const time = performance.now() * 0.001;
+                entity.rotateLocal(rotationSpeed * dt, rotationSpeed * dt, rotationSpeed * dt);
+
+                if (entity.render) {
+                    const mat = entity.render.meshInstances[0].material as pc.StandardMaterial;
+                    const pulse = (Math.sin(time * 15) + 1) * 0.5;
+                    mat.emissiveIntensity = 2.0 + pulse * 6.0; // High intensity shimmer
+                    mat.update();
+                }
             }
         }
 
@@ -238,7 +286,7 @@ export class SceneRenderer {
         const start = this.getGridPosition(sourceNode.gridX, sourceNode.gridY);
         const end = this.getGridPosition(state.mouseGridX, state.mouseGridZ);
         
-        this.updateLinkTransform(this.pendingCableEntity, start, end, 0.05);
+        this.updateLinkTransform(this.pendingCableEntity, start, end, 0.05, world.rps);
     }
 
     private createLinkEntity(id: string, link: any, world: any) {
@@ -264,10 +312,10 @@ export class SceneRenderer {
 
         const start = this.getGridPosition(fromNode.gridX, fromNode.gridY);
         const end = this.getGridPosition(toNode.gridX, toNode.gridY);
-        this.updateLinkTransform(entity, start, end, 0.05);
+        this.updateLinkTransform(entity, start, end, 0.05, world.rps);
     }
 
-    private updateLinkTransform(entity: pc.Entity, start: pc.Vec3, end: pc.Vec3, thickness: number) {
+    private updateLinkTransform(entity: pc.Entity, start: pc.Vec3, end: pc.Vec3, thickness: number, worldRps: number = 0) {
         const center = new pc.Vec3().add2(start, end).mulScalar(0.5);
         center.y = 0.2; 
         const diff = new pc.Vec3().sub2(end, start);
@@ -276,6 +324,19 @@ export class SceneRenderer {
         entity.setLocalPosition(center.x, center.y, center.z);
         entity.lookAt(end.x, 0.2, end.z);
         entity.setLocalScale(thickness, thickness, distance);
+
+        // Transmission Pulse Effect - Scales with world traffic
+        if (entity.render) {
+            const mat = entity.render.meshInstances[0].material as pc.StandardMaterial;
+            // Higher RPS = Faster pulse
+            const speed = 0.005 + (worldRps / 1000) * 0.05;
+            const pulse = (Math.sin(performance.now() * speed) + 1) * 0.5;
+            
+            // Brighter glow at high RPS
+            const baseIntensity = 0.5 + (worldRps / 500) * 2.0;
+            mat.emissiveIntensity = baseIntensity + pulse * 2.0;
+            mat.update();
+        }
     }
 
     private getNodeVisuals(type: string): { color: pc.Color, scale: pc.Vec3, intensity: number } {
@@ -303,18 +364,25 @@ export class SceneRenderer {
     }
 
     private createNodeEntity(id: string, node: any) {
-        const entity = new pc.Entity(id);
+        // Try modular registry first
+        let entity = ComponentRegistry.createVisualEntity(this.app, node);
+
+        if (!entity) {
+            // Fallback to legacy logic
+            entity = new pc.Entity(id);
+            const visuals = this.getNodeVisuals(node.type);
+            entity.addComponent('render', { type: 'box' });
+            const material = new pc.StandardMaterial();
+            material.diffuse = visuals.color;
+            material.emissive = visuals.color.clone().mulScalar(visuals.intensity);
+            material.update();
+            entity.render!.meshInstances[0].material = material;
+            entity.setLocalScale(visuals.scale);
+        } else {
+            entity.name = id;
+        }
+
         const visuals = this.getNodeVisuals(node.type);
-        const meshType = 'box';
-
-        entity.addComponent('render', { type: meshType });
-        const material = new pc.StandardMaterial();
-        material.diffuse = visuals.color;
-        material.emissive = visuals.color.clone().mulScalar(visuals.intensity);
-        material.update();
-        entity.render!.meshInstances[0].material = material;
-
-        entity.setLocalScale(visuals.scale);
         const pos = this.getGridPosition(node.gridX, node.gridY);
         entity.setLocalPosition(pos.x, visuals.scale.y * 0.5, pos.z);
         
@@ -324,34 +392,50 @@ export class SceneRenderer {
     }
 
     private updateNodeEntity(entity: pc.Entity, node: any, dt: number, isPendingSource: boolean = false) {
-        if (!entity.render) return;
-        const material = entity.render.meshInstances[0].material as pc.StandardMaterial;
-        const loadFactor = node.currentLoad / node.capacity;
-        const visuals = this.getNodeVisuals(node.type);
-        let targetColor = visuals.color;
+        const pos = this.getGridPosition(node.gridX, node.gridY);
+        ComponentRegistry.updateVisualEntity(entity, node, dt, pos);
 
-        if (!node.isActive) targetColor = new pc.Color(0.2, 0.2, 0.2);
-        else if (isPendingSource) targetColor = new pc.Color(1, 1, 0);
-        else if (loadFactor >= 0.85) {
-            targetColor = new pc.Color(1, 0, 0);
-            const shake = Math.sin(performance.now() * 0.05) * 0.05;
-            const pos = this.getGridPosition(node.gridX, node.gridY);
-            entity.setLocalPosition(pos.x + shake, visuals.scale.y * 0.5, pos.z + shake);
-        } else if (loadFactor >= 0.6) targetColor = new pc.Color(1, 0.6, 0);
+        if (!node.type.startsWith('vm_')) {
+            // Fallback for non-modular nodes
+            if (!entity.render) return;
+            const material = entity.render.meshInstances[0].material as pc.StandardMaterial;
+            const loadFactor = node.currentLoad / node.capacity;
+            const visuals = this.getNodeVisuals(node.type);
+            let targetColor = visuals.color;
 
-        material.emissive.lerp(material.emissive, targetColor, dt * 5);
-        material.diffuse.lerp(material.diffuse, targetColor, dt * 5);
-        material.update();
+            if (!node.isActive) targetColor = new pc.Color(0.2, 0.2, 0.2);
+            else if (isPendingSource) targetColor = new pc.Color(1, 1, 0);
+            else if (loadFactor >= 0.85) {
+                targetColor = new pc.Color(1, 0, 0);
+                const shake = Math.sin(performance.now() * 0.05) * 0.05;
+                const pos = this.getGridPosition(node.gridX, node.gridY);
+                entity.setLocalPosition(pos.x + shake, visuals.scale.y * 0.5, pos.z + shake);
+            } else if (loadFactor >= 0.6) targetColor = new pc.Color(1, 0.6, 0);
+
+            material.emissive.lerp(material.emissive, targetColor, dt * 5);
+            material.diffuse.lerp(material.diffuse, targetColor, dt * 5);
+            material.update();
+        }
     }
 
     private createParticleEntity(id: string, particle: any) {
         const entity = new pc.Entity(id);
-        entity.addComponent('render', { type: 'sphere' });
+        
+        // Use a box but rotated 45 degrees to look like a diamond/prism
+        entity.addComponent('render', { type: 'box' });
+        
         const material = new pc.StandardMaterial();
-        material.emissive = particle.type === 'malicious' ? new pc.Color(1, 0, 0) : new pc.Color(0, 0.9, 1);
+        const isMalicious = particle.type === 'malicious';
+        
+        material.emissive = isMalicious ? new pc.Color(1, 0, 0) : new pc.Color(0, 0.9, 1);
+        material.diffuse = new pc.Color(0, 0, 0); // Black diffuse for pure emissive look
+        material.useLighting = true;
         material.update();
+        
         entity.render!.meshInstances[0].material = material;
-        entity.setLocalScale(0.2, 0.2, 0.2);
+        entity.setLocalScale(0.12, 0.12, 0.12);
+        entity.setLocalEulerAngles(45, 45, 45); // Diamond shape
+        
         this.app.root.addChild(entity);
         this.particleEntities.set(id, entity);
         return entity;

@@ -5,6 +5,7 @@ import { TrafficSystem } from './systems/TrafficSystem';
 import { RoutingSystem } from './systems/RoutingSystem';
 import { EconomySystem } from './systems/EconomySystem';
 import { OverloadSystem } from './systems/OverloadSystem';
+import { createVMComponent } from './registry/vm/VMComponent';
 
 export type EntityId = string;
 
@@ -22,23 +23,28 @@ export class World {
     public links: Map<EntityId, LinkComponent> = new Map();
 
     // Global Stats
-    public budget: number = 300; // Starting budget for Level 1
+    public budget: number = 300; 
     public reputation: number = 0;
     public deliveredCount: number = 0;
     public droppedCount: number = 0;
-    public rps: number = 0; // Requests per second (current)
+    public deliveryCounter: number = 0; // Tracks block of 100 for reputation
+    public rps: number = 0; 
+    public trafficScale: number = 1.0;
+    public currentBurnRate: number = 0; // Cost per second
+    public isGameOver: boolean = false;
+    public history: any[] = [];
 
     constructor() {
         console.info('Simulation: ECS World initialized');
-        this.setupTestNodes();
+        this.setupInitialState();
     }
 
-    private setupTestNodes() {
+    private setupInitialState() {
         const gwId = this.createEntity();
         this.nodes.set(gwId, {
             type: 'gateway',
             gridX: 0,
-            gridY: 5,
+            gridY: 10,
             capacity: 1000,
             burnRate: 0,
             currentLoad: 0,
@@ -49,24 +55,63 @@ export class World {
         const epId = this.createEntity();
         this.nodes.set(epId, {
             type: 'endpoint',
-            gridX: 9,
-            gridY: 5,
+            gridX: 19,
+            gridY: 10,
             capacity: 1000,
             burnRate: 0,
             currentLoad: 0,
             health: 100,
             isActive: true
         });
+    }
 
-        // Create Default Link
-        const linkId = this.createEntity();
-        this.links.set(linkId, {
-            fromNode: gwId,
-            toNode: epId,
-            latency: 0.1,
-            bandwidth: 100,
-            status: 'active'
-        });
+    public reset() {
+        this.entities.clear();
+        this.nodes.clear();
+        this.particles.clear();
+        this.links.clear();
+        this.nextId = 0;
+        
+        this.budget = 300;
+        this.reputation = 0;
+        this.deliveredCount = 0;
+        this.droppedCount = 0;
+        this.rps = 0;
+        
+        this.setupInitialState();
+        this.history = [];
+        this.trafficScale = 1.0;
+        console.info('Simulation: World Reset');
+    }
+
+    public undo() {
+        const action = this.history.pop();
+        if (!action) return;
+
+        console.info(`Simulation: Undoing ${action.type}`);
+
+        switch (action.type) {
+            case 'place_node':
+                this.destroyEntity(action.nodeId);
+                break;
+            case 'remove_node':
+                // Restore node
+                this.nodes.set(action.nodeId, action.nodeData);
+                this.entities.add(action.nodeId);
+                // Restore its links
+                for (const link of action.links) {
+                    this.links.set(link.id, link.data);
+                    this.entities.add(link.id);
+                }
+                break;
+            case 'create_link':
+                this.destroyEntity(action.linkId);
+                break;
+            case 'remove_link':
+                this.links.set(action.linkId, action.linkData);
+                this.entities.add(action.linkId);
+                break;
+        }
     }
 
     public createEntity(): EntityId {
@@ -81,12 +126,17 @@ export class World {
         this.particles.delete(id);
         this.links.delete(id);
         
-        // Also cleanup links that reference this node
+        // Collect links to remove first to avoid mutation during iteration
+        const linksToRemove: string[] = [];
         for (const [linkId, link] of this.links) {
             if (link.fromNode === id || link.toNode === id) {
-                this.links.delete(linkId);
-                this.entities.delete(linkId);
+                linksToRemove.push(linkId);
             }
+        }
+        
+        for (const linkId of linksToRemove) {
+            this.links.delete(linkId);
+            this.entities.delete(linkId);
         }
     }
 

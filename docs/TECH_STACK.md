@@ -35,12 +35,14 @@ While a 2D engine was initially considered, PlayCanvas was chosen to provide:
 | Mermaid.js | Architecture diagrams in Markdown |
 | Makefile | Developer command shortcuts |
 
-## Deployment
+| Web MVP | **Vercel** (Primary) / GitHub Pages |
+| CI/CD | GitHub Actions + Vercel Git Integration |
 
-| Target | Platform |
-|--------|----------|
-| Web MVP | GitHub Pages / Vercel / Netlify (static hosting, free) |
-| CI/CD | GitHub Actions — build + test on push |
+### Vercel Configuration
+The project uses `vercel.json` to handle:
+- **Clean URLs**: Redirecting routes to `index.html`.
+- **Caching**: 1-year immutable caching for static assets in `/assets/`.
+- **Framework Detection**: Optimized for Vite build pipeline.
 | Future mobile | PlayCanvas export → Cordova/Capacitor wrapper |
 
 ## Scripts

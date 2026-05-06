@@ -2,41 +2,43 @@ import { World } from '../World';
 
 export class EconomySystem {
     public static update(world: World, dt: number) {
+        if (world.isGameOver) return;
+
         let totalBurn = 0;
 
-        // Calculate total burn rate from active nodes
+        // 1. Calculate Burn Rate dynamically from active nodes
         for (const node of world.nodes.values()) {
             if (node.isActive) {
-                totalBurn += node.burnRate;
+                totalBurn += node.burnRate || 0;
             }
         }
+        world.currentBurnRate = totalBurn;
 
-        // Calculate income from reputation
-        // budget change/s = −Σ(burnRate) + (reputation × 0.002 × tierMultiplier)
-        const tierMultiplier = this.getTierMultiplier(world.reputation);
-        const incomePerSec = world.reputation * 0.002 * tierMultiplier;
+        // 2. Passive Budget Drain
+        world.budget -= totalBurn * dt;
 
-        const netChange = (incomePerSec - totalBurn) * dt;
-        world.budget += netChange;
-
-        // Prevent budget from dropping below 0 (triggers 502 elsewhere)
-        if (world.budget < 0) {
-            world.budget = 0;
+        // 3. Reputation Decay (slowly towards 0)
+        if (world.reputation > 0) {
+            world.reputation -= 0.1 * dt;
         }
-    }
 
-    private static getTierMultiplier(reputation: number): number {
-        if (reputation >= 1000) return 2.0;
-        if (reputation >= 800) return 1.5;
-        if (reputation >= 500) return 1.2;
-        return 1.0;
+        // 4. Game Over Check
+        if (world.budget <= 0) {
+            world.budget = 0;
+            world.isGameOver = true;
+            world.isPaused = true;
+            console.error('ECONOMY: Budget Depleted. System Crash.');
+        }
+
+        // Keep reputation bounded
+        world.reputation = Math.max(0, Math.min(1000, world.reputation));
     }
 
     public static getReputationTier(reputation: number): string {
-        if (reputation >= 1000) return 'Legendary';
-        if (reputation >= 800) return 'Renowned';
-        if (reputation >= 500) return 'Trusted';
-        if (reputation >= 200) return 'Noticed';
-        return 'Unknown';
+        if (reputation >= 900) return 'Silicon Valley Titan';
+        if (reputation >= 700) return 'Tech Unicorn';
+        if (reputation >= 400) return 'Stable Provider';
+        if (reputation >= 150) return 'Promising Startup';
+        return 'Garage Project';
     }
 }

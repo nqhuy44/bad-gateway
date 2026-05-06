@@ -1,5 +1,8 @@
 import { World } from '../simulation/World';
 import type { NodeType } from '../simulation/components/NodeComponent';
+import { createVMComponent } from '../simulation/registry/vm';
+import { createLoadBalancerComponent } from '../simulation/registry/load-balancer';
+import { createFirewallComponent } from '../simulation/registry/firewall';
 
 export class BuildSystem {
     private world: World;
@@ -8,28 +11,49 @@ export class BuildSystem {
         this.world = world;
     }
 
-    public placeNode(type: NodeType, gridX: number, gridZ: number) {
+    public placeNode(type: NodeType, gridX: number, gridY: number) {
+        // Boundary check (20x20 grid)
+        if (gridX < 0 || gridX >= 20 || gridY < 0 || gridY >= 20) {
+            console.warn(`Position ${gridX},${gridY} is outside the grid.`);
+            return null;
+        }
+
         // Check if tile is occupied
         for (const node of this.world.nodes.values()) {
-            if (node.gridX === gridX && node.gridY === gridZ) {
-                console.warn(`Tile ${gridX},${gridZ} is already occupied.`);
+            if (node.gridX === gridX && node.gridY === gridY) {
+                console.warn(`Tile ${gridX},${gridY} is already occupied.`);
                 return null;
             }
         }
 
         const nodeId = this.world.createEntity();
-        this.world.nodes.set(nodeId, {
-            type: type,
-            gridX: gridX,
-            gridY: gridZ,
-            capacity: this.getDefaultCapacity(type),
-            burnRate: this.getDefaultBurnRate(type),
-            currentLoad: 0,
-            health: 100,
-            isActive: true
-        });
+        let nodeData: any;
 
-        console.info(`BuildSystem: Placed ${type} at ${gridX},${gridZ}`);
+        if (type.startsWith('vm_')) {
+            const tier = type.replace('vm_', '') as any;
+            nodeData = createVMComponent(tier, gridX, gridY);
+        } else if (type === 'load_balancer') {
+            nodeData = createLoadBalancerComponent(gridX, gridY);
+        } else if (type === 'firewall') {
+            nodeData = createFirewallComponent(gridX, gridY);
+        } else {
+            // Default fallback
+            nodeData = {
+                type: type,
+                gridX: gridX,
+                gridY: gridY,
+                capacity: 100,
+                burnRate: 0,
+                currentLoad: 0,
+                health: 100,
+                isActive: true
+            };
+        }
+
+        this.world.nodes.set(nodeId, nodeData);
+        this.world.history.push({ type: 'place_node', nodeId: nodeId });
+
+        console.info(`BuildSystem: Placed ${type} at ${gridX},${gridY}`);
         return nodeId;
     }
 
@@ -48,34 +72,25 @@ export class BuildSystem {
         }
 
         if (nodeIdToRemove) {
+            const nodeData = this.world.nodes.get(nodeIdToRemove);
+            
+            // Collect links connected to this node before destruction
+            const connectedLinks: any[] = [];
+            for (const [id, link] of this.world.links) {
+                if (link.fromNode === nodeIdToRemove || link.toNode === nodeIdToRemove) {
+                    connectedLinks.push({ id, data: { ...link } });
+                }
+            }
+
+            this.world.history.push({ 
+                type: 'remove_node', 
+                nodeId: nodeIdToRemove, 
+                nodeData: { ...nodeData },
+                links: connectedLinks
+            });
+
             this.world.destroyEntity(nodeIdToRemove);
             console.info(`BuildSystem: Removed node at ${gridX},${gridZ}`);
-        }
-    }
-
-    private getDefaultCapacity(type: NodeType): number {
-        switch (type) {
-            case 'vm_nano': return 50;
-            case 'vm_small': return 150;
-            case 'vm_medium': return 400;
-            case 'vm_large': return 1000;
-            case 'load_balancer': return 10000; // Effectively unlimited
-            case 'firewall': return 10000;
-            case 'cache': return 200;
-            default: return 100;
-        }
-    }
-
-    private getDefaultBurnRate(type: NodeType): number {
-        switch (type) {
-            case 'vm_nano': return 0.50;
-            case 'vm_small': return 1.20;
-            case 'vm_medium': return 2.80;
-            case 'vm_large': return 6.00;
-            case 'load_balancer': return 0.30;
-            case 'firewall': return 0.20;
-            case 'cache': return 0.40;
-            default: return 0;
         }
     }
 }

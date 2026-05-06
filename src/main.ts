@@ -47,6 +47,14 @@ window.addEventListener('sim-run', () => world.setPaused(false));
 window.addEventListener('sim-reset', () => {
     window.location.reload();
 });
+window.addEventListener('sim-undo', () => world.undo());
+window.addEventListener('sim-scale-cycle', () => {
+    const scales = [1, 2, 5, 10, 20, 50, 100];
+    const currentIndex = scales.indexOf(world.trafficScale);
+    world.trafficScale = scales[(currentIndex + 1) % scales.length];
+    console.info(`Traffic Scale: ${world.trafficScale}x`);
+});
+
 window.addEventListener('sim-rewind', () => {
     console.info('Rewind requested (TODO: Snapshot system)');
 });
